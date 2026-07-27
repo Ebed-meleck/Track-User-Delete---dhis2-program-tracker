@@ -13,7 +13,7 @@ import {
   Settings,
   ShieldCheck,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
 
 type ReportFile = {
@@ -29,6 +29,7 @@ type ReportFile = {
 
 type ReportStatus = {
   running: boolean;
+  currentJobId: string;
   generatedAt: string;
   checkedAt: string;
   lastGeneratedAt: string;
@@ -48,6 +49,8 @@ type ReportStatus = {
 
 type GenerateResponse = {
   ok: boolean;
+  jobId?: string;
+  httpStatus?: number;
   exitCode?: number;
   startedAt?: string;
   finishedAt?: string;
@@ -55,6 +58,17 @@ type GenerateResponse = {
   stderr?: string;
   status?: ReportStatus;
   message?: string;
+};
+
+type JobEventPayload = {
+  timestamp?: string;
+  step?: string;
+  stream?: "stdout" | "stderr";
+  text?: string;
+  command?: string;
+  message?: string;
+  exitCode?: number | null;
+  status?: ReportStatus;
 };
 
 const fileIcons: Record<string, typeof FileText> = {
@@ -129,10 +143,19 @@ async function generateReport(reportDate: string): Promise<GenerateResponse> {
     cache: "no-store",
   });
   const payload = (await response.json()) as GenerateResponse;
-  if (!response.ok) {
+  payload.httpStatus = response.status;
+  if (!response.ok && !(response.status === 409 && payload.jobId)) {
     throw new Error(payload.message || payload.stderr || `Generation echouee (${response.status})`);
   }
   return payload;
+}
+
+function readJobEvent(event: MessageEvent): JobEventPayload {
+  try {
+    return JSON.parse(event.data) as JobEventPayload;
+  } catch {
+    return { text: event.data };
+  }
 }
 
 function Shell() {
@@ -194,6 +217,7 @@ function ReportPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [logs, setLogs] = useState("");
+  const logsRef = useRef<HTMLPreElement | null>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -211,6 +235,11 @@ function ReportPage() {
     void refresh();
   }, []);
 
+  useEffect(() => {
+    if (!logsRef.current) return;
+    logsRef.current.scrollTop = logsRef.current.scrollHeight;
+  }, [logs]);
+
   const availableFiles = useMemo(() => status?.files.filter((file) => file.exists) ?? [], [status]);
   const busy = generating || Boolean(status?.running);
 
@@ -222,15 +251,95 @@ function ReportPage() {
     try {
       const effectiveReportDate = useAutoDate ? "" : reportDateFromInput(selectedDate);
       const result = await generateReport(effectiveReportDate);
+      if (result.status) setStatus(result.status);
+
+      if (result.jobId) {
+        setMessage(result.httpStatus === 409 ? "Generation deja en cours, connexion au flux..." : "Generation demarree.");
+        await streamGeneration(result.jobId);
+        return;
+      }
+
+      const legacyLogs = [
+        "Mode sans SSE: le serveur API local n'a pas retourne de jobId. Redemarre `npm run web:api` pour activer le flux en temps reel.",
+        result.stdout,
+        result.stderr,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      setLogs(legacyLogs);
       setStatus(await fetchStatus());
-      setMessage("Rapport genere avec succes.");
-      setLogs([result.stdout, result.stderr].filter(Boolean).join("\n"));
+      setMessage(result.message || "Rapport genere avec succes.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setGenerating(false);
     }
   };
+
+  const streamGeneration = (jobId: string): Promise<void> =>
+    new Promise((resolveStream, rejectStream) => {
+      const source = new EventSource(`/api/report/events/${encodeURIComponent(jobId)}`);
+      let completed = false;
+
+      const appendLine = (line: string) => {
+        setLogs((current) => `${current}${current && !current.endsWith("\n") ? "\n" : ""}${line}\n`);
+      };
+
+      source.addEventListener("start", (event) => {
+        const data = readJobEvent(event as MessageEvent);
+        appendLine(`== ${data.message || "Generation demarree."}`);
+      });
+
+      source.addEventListener("step", (event) => {
+        const data = readJobEvent(event as MessageEvent);
+        appendLine(`\n## ${data.message || data.step || "Etape en cours"}`);
+      });
+
+      source.addEventListener("command", (event) => {
+        const data = readJobEvent(event as MessageEvent);
+        appendLine(`$ ${data.command || ""}`);
+      });
+
+      source.addEventListener("command-close", (event) => {
+        const data = readJobEvent(event as MessageEvent);
+        appendLine(`-- ${data.step || "commande"} terminee avec code ${data.exitCode ?? "-"}`);
+      });
+
+      source.addEventListener("log", (event) => {
+        const data = readJobEvent(event as MessageEvent);
+        const text = data.text || "";
+        setLogs((current) => `${current}${text}`);
+      });
+
+      source.addEventListener("done", (event) => {
+        const data = readJobEvent(event as MessageEvent);
+        completed = true;
+        source.close();
+        if (data.status) setStatus(data.status);
+        setMessage(data.message || "Rapport genere avec succes.");
+        appendLine(`\n== ${data.message || "Rapport genere avec succes."}`);
+        resolveStream();
+      });
+
+      source.addEventListener("failed", (event) => {
+        const data = readJobEvent(event as MessageEvent);
+        if (data.message) {
+          completed = true;
+          source.close();
+          if (data.status) setStatus(data.status);
+          setError(data.message);
+          appendLine(`\n!! ${data.message}`);
+          rejectStream(new Error(data.message));
+        }
+      });
+
+      source.onerror = () => {
+        if (completed) return;
+        source.close();
+        rejectStream(new Error("Connexion SSE interrompue."));
+      };
+    });
 
   return (
     <div className="space-y-6">
@@ -329,7 +438,7 @@ function ReportPage() {
           <StatusMessage message={message} error={error} />
 
           {logs ? (
-            <pre className="mt-5 max-h-72 overflow-auto rounded-md bg-slate-950 p-4 text-xs leading-5 text-slate-100">
+            <pre ref={logsRef} className="mt-5 max-h-72 overflow-auto rounded-md bg-slate-950 p-4 text-xs leading-5 text-slate-100">
               {logs}
             </pre>
           ) : null}

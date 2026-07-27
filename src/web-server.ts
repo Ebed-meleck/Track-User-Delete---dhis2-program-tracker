@@ -60,6 +60,32 @@ const reportFiles: ReportFile[] = [
 
 let generationRunning = false;
 
+type CommandResult = {
+  command: string;
+  args: string[];
+  code: number | null;
+  stdout: string;
+  stderr: string;
+};
+
+type SseEvent = {
+  event: string;
+  data: unknown;
+};
+
+type GenerationJob = {
+  id: string;
+  running: boolean;
+  ok?: boolean;
+  startedAt: string;
+  finishedAt?: string;
+  events: SseEvent[];
+};
+
+const jobs = new Map<string, GenerationJob>();
+const clients = new Map<string, Set<ServerResponse>>();
+let currentJobId = "";
+
 function sendJson(response: ServerResponse, statusCode: number, payload: unknown): void {
   response.writeHead(statusCode, {
     "Access-Control-Allow-Origin": "*",
@@ -69,6 +95,34 @@ function sendJson(response: ServerResponse, statusCode: number, payload: unknown
     "Content-Type": "application/json; charset=utf-8",
   });
   response.end(JSON.stringify(payload, null, 2));
+}
+
+function sendSse(response: ServerResponse, event: string, data: unknown): void {
+  response.write(`event: ${event}\n`);
+  response.write(`data: ${JSON.stringify(data)}\n\n`);
+}
+
+function emitJob(job: GenerationJob, event: string, data: unknown): void {
+  const payload = { timestamp: new Date().toISOString(), ...((data as Record<string, unknown>) || {}) };
+  job.events.push({ event, data: payload });
+
+  for (const client of clients.get(job.id) ?? []) {
+    sendSse(client, event, payload);
+  }
+}
+
+function closeJobClients(jobId: string): void {
+  const jobClients = clients.get(jobId);
+  if (!jobClients) return;
+
+  setTimeout(() => {
+    for (const client of jobClients) client.end();
+    clients.delete(jobId);
+  }, 500);
+}
+
+function createJobId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function sendText(response: ServerResponse, statusCode: number, text: string): void {
@@ -123,6 +177,7 @@ function reportStatus() {
 
   return {
     running: generationRunning,
+    currentJobId,
     checkedAt,
     generatedAt: lastGeneratedAt || checkedAt,
     lastGeneratedAt,
@@ -157,7 +212,7 @@ function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
 
 async function generateReport(request: IncomingMessage, response: ServerResponse): Promise<void> {
   if (generationRunning) {
-    sendJson(response, 409, { ok: false, message: "Une generation est deja en cours." });
+    sendJson(response, 409, { ok: false, jobId: currentJobId, message: "Une generation est deja en cours." });
     return;
   }
 
@@ -170,50 +225,127 @@ async function generateReport(request: IncomingMessage, response: ServerResponse
   }
 
   const reportDate = typeof body.reportDate === "string" ? body.reportDate.trim() : "";
-  const npmArgs = ["run", "report:mve"];
-  if (reportDate) npmArgs.push("--", `--report-date=${reportDate}`);
+  const job: GenerationJob = {
+    id: createJobId(),
+    running: true,
+    startedAt: new Date().toISOString(),
+    events: [],
+  };
 
+  jobs.set(job.id, job);
+  currentJobId = job.id;
   generationRunning = true;
-  const startedAt = new Date().toISOString();
-  const child = spawn("npm", npmArgs, {
-    cwd: rootDir,
-    env: process.env,
-    stdio: ["ignore", "pipe", "pipe"],
+
+  void runGenerationJob(job, reportDate);
+
+  sendJson(response, 202, {
+    ok: true,
+    jobId: job.id,
+    message: "Generation demarree.",
+    status: reportStatus(),
+  });
+}
+
+async function runGenerationJob(job: GenerationJob, reportDate: string): Promise<void> {
+  const scanArgs = ["run", "scan:deleted", "--", "--csv=reports/mve-deleted-tracker-objects.csv"];
+  const reportArgs = ["run", "report:mve"];
+  if (reportDate) reportArgs.push("--", `--report-date=${reportDate}`);
+
+  emitJob(job, "start", {
+    message: "Generation demarree.",
+    reportDate: reportDate || "Auto",
   });
 
-  let stdout = "";
-  let stderr = "";
+  try {
+    emitJob(job, "step", {
+      step: "scan:deleted",
+      message: "Scan des suppressions Tracker en cours...",
+    });
+    const scanResult = await runCommand("npm", scanArgs, job, "scan:deleted");
+    if (scanResult.code !== 0) {
+      job.ok = false;
+      job.running = false;
+      job.finishedAt = new Date().toISOString();
+      generationRunning = false;
+      emitJob(job, "failed", {
+        step: "scan:deleted",
+        message: "Le scan des suppressions a echoue.",
+        exitCode: scanResult.code,
+        status: reportStatus(),
+      });
+      closeJobClients(job.id);
+      return;
+    }
 
-  child.stdout.on("data", (chunk) => {
-    stdout += chunk.toString();
-  });
-  child.stderr.on("data", (chunk) => {
-    stderr += chunk.toString();
-  });
-
-  child.on("error", (error) => {
+    emitJob(job, "step", {
+      step: "report:mve",
+      message: "Generation du rapport Word et du CSV enrichi en cours...",
+    });
+    const reportResult = await runCommand("npm", reportArgs, job, "report:mve");
+    job.ok = reportResult.code === 0;
+    job.running = false;
+    job.finishedAt = new Date().toISOString();
     generationRunning = false;
-    sendJson(response, 500, {
-      ok: false,
-      startedAt,
-      finishedAt: new Date().toISOString(),
-      message: error.message,
-      stdout,
-      stderr,
+
+    if (reportResult.code === 0) {
+      emitJob(job, "done", {
+        message: "Rapport genere avec succes.",
+        exitCode: reportResult.code,
+        status: reportStatus(),
+      });
+    } else {
+      emitJob(job, "failed", {
+        step: "report:mve",
+        message: "La generation du rapport a echoue.",
+        exitCode: reportResult.code,
+        status: reportStatus(),
+      });
+    }
+
+    closeJobClients(job.id);
+  } catch (error) {
+    job.ok = false;
+    job.running = false;
+    job.finishedAt = new Date().toISOString();
+    generationRunning = false;
+    emitJob(job, "failed", {
+      message: error instanceof Error ? error.message : String(error),
       status: reportStatus(),
     });
-  });
+    closeJobClients(job.id);
+  }
+}
 
-  child.on("close", (code) => {
-    generationRunning = false;
-    sendJson(response, code === 0 ? 200 : 500, {
-      ok: code === 0,
-      exitCode: code,
-      startedAt,
-      finishedAt: new Date().toISOString(),
-      stdout,
-      stderr,
-      status: reportStatus(),
+function runCommand(command: string, args: string[], job: GenerationJob, step: string): Promise<CommandResult> {
+  return new Promise((resolveCommand, rejectCommand) => {
+    emitJob(job, "command", {
+      step,
+      command: [command, ...args].join(" "),
+    });
+
+    const child = spawn(command, args, {
+      cwd: rootDir,
+      env: process.env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+
+    child.stdout.on("data", (chunk) => {
+      const text = chunk.toString();
+      stdout += text;
+      emitJob(job, "log", { step, stream: "stdout", text });
+    });
+    child.stderr.on("data", (chunk) => {
+      const text = chunk.toString();
+      stderr += text;
+      emitJob(job, "log", { step, stream: "stderr", text });
+    });
+    child.on("error", rejectCommand);
+    child.on("close", (code) => {
+      emitJob(job, "command-close", { step, exitCode: code });
+      resolveCommand({ command, args, code, stdout, stderr });
     });
   });
 }
@@ -238,6 +370,41 @@ function serveDownload(response: ServerResponse, id: string): void {
     "Content-Disposition": `attachment; filename="${file.path.split("/").at(-1)}"`,
   });
   createReadStream(absolutePath).pipe(response);
+}
+
+function serveReportEvents(request: IncomingMessage, response: ServerResponse, jobId: string): void {
+  const job = jobs.get(jobId);
+  if (!job) {
+    sendJson(response, 404, { ok: false, message: "Job introuvable." });
+    return;
+  }
+
+  response.writeHead(200, {
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "no-cache, no-transform",
+    "Connection": "keep-alive",
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "X-Accel-Buffering": "no",
+  });
+  response.write(": connected\n\n");
+
+  for (const item of job.events) {
+    sendSse(response, item.event, item.data);
+  }
+
+  if (!job.running) {
+    response.end();
+    return;
+  }
+
+  const jobClients = clients.get(jobId) ?? new Set<ServerResponse>();
+  jobClients.add(response);
+  clients.set(jobId, jobClients);
+
+  request.on("close", () => {
+    jobClients.delete(response);
+    if (jobClients.size === 0) clients.delete(jobId);
+  });
 }
 
 function contentType(path: string): string {
@@ -298,6 +465,11 @@ const server = createServer((request, response) => {
 
   if (request.method === "GET" && pathname === "/api/report/status") {
     sendJson(response, 200, reportStatus());
+    return;
+  }
+
+  if (request.method === "GET" && pathname.startsWith("/api/report/events/")) {
+    serveReportEvents(request, response, pathname.split("/").at(-1) || "");
     return;
   }
 

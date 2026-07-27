@@ -244,18 +244,28 @@ Si une autre version apparait, verifier:
 npm ls vite tailwindcss @tailwindcss/oxide rolldown
 ```
 
-Le serveur web lit `.env`, lance `npm run report:mve` cote serveur, puis expose les telechargements:
+Le serveur web lit `.env`, lance d'abord `npm run scan:deleted -- --csv=reports/mve-deleted-tracker-objects.csv`, puis `npm run report:mve` cote serveur. Cela permet de partir d'un dossier `reports` vide: le clic genere le CSV source, le CSV enrichi et les rapports.
+
+Ensuite il expose les telechargements:
 
 | Endpoint | Role |
 | --- | --- |
 | `GET /api/report/status` | Etat du dernier rapport et fichiers disponibles |
-| `POST /api/report/generate` | Genere le rapport MVE |
+| `POST /api/report/generate` | Demarre la generation du rapport MVE et retourne un `jobId` |
+| `GET /api/report/events/:jobId` | Flux SSE des logs en temps reel pendant la generation |
 | `GET /api/report/download/docx` | Telecharge le rapport Word `.docx` |
 | `GET /api/report/download/doc` | Telecharge la source Word `.doc` |
 | `GET /api/report/download/md` | Telecharge le Markdown |
 | `GET /api/report/download/csv` | Telecharge le CSV enrichi |
 
 Dans l'interface, la date officielle du rapport peut rester en mode `Auto` ou etre choisie avec le champ date. Le serveur convertit ensuite cette date au format lisible du rapport.
+Pendant la generation, l'interface ouvre automatiquement le flux SSE et affiche les sorties `scan:deleted` puis `report:mve` au fur et a mesure.
+
+En developpement local, si l'interface affiche `Aucun jobId retourne par le serveur`, le frontend est a jour mais le serveur API encore lance est probablement une ancienne instance. Arreter puis relancer:
+
+```bash
+npm run web:api
+```
 
 Pendant le developpement frontend, utiliser deux terminaux:
 
