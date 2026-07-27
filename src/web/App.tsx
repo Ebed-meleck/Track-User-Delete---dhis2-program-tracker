@@ -370,8 +370,8 @@ function ReportPage() {
         />
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="rounded-md border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:items-start">
+        <div className="min-w-0 rounded-md border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div>
               <h2 className="text-lg font-semibold text-slate-950">Generation du rapport MVE</h2>
@@ -438,13 +438,18 @@ function ReportPage() {
           <StatusMessage message={message} error={error} />
 
           {logs ? (
-            <pre ref={logsRef} className="mt-5 max-h-72 overflow-auto rounded-md bg-slate-950 p-4 text-xs leading-5 text-slate-100">
-              {logs}
-            </pre>
+            <div className="mt-5 min-w-0 overflow-hidden rounded-md border border-slate-800 bg-slate-950">
+              <pre
+                ref={logsRef}
+                className="max-h-[min(46vh,420px)] min-h-36 w-full overflow-auto whitespace-pre-wrap break-words p-4 font-mono text-xs leading-5 text-slate-100"
+              >
+                {logs}
+              </pre>
+            </div>
           ) : null}
         </div>
 
-        <div className="rounded-md border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="min-w-0 self-start rounded-md border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-950">Etat actuel</h2>
           <dl className="mt-4 space-y-3 text-sm">
             <InfoRow label="Programme" value={status?.meta.program || "-"} />
