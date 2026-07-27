@@ -1,21 +1,21 @@
 # Tracker User Delete
 
-Objectif: identifier un programme Tracker DHIS2, scanner les objets supprimes par utilisateur, produire un rapport, et generer des liens API/Postman pour rechercher les contacts MVE.
+Goal: identify a DHIS2 Tracker program, scan deleted Tracker objects by user, generate an investigation report, and produce API/Postman links for MVE contact searches.
 
-## 1. Configuration DHIS2
+## 1. DHIS2 Configuration
 
-Copier `.env.example` vers `.env`, puis renseigner l'URL DHIS2 et une methode d'authentification.
+Copy `.env.example` to `.env`, then set the DHIS2 URL and one authentication method.
 
-Exemple sans secret:
+Example without secrets:
 
 ```env
-DHIS2_BASE_URL="https://ezd.snisrdc.com/dhis"
+DHIS2_BASE_URL="https://dhis.com/dhis"
 DHIS2_PAT="..."
 ```
 
-Ne jamais partager le token. Le script lit le token depuis `.env`, mais ne l'affiche pas.
+Never share the token. The scripts read the token from `.env`, but they do not print it.
 
-Les variables principales utilisees par les scripts d'investigation sont:
+The main variables used by the investigation scripts are:
 
 ```env
 EBOLA_PROGRAM_QUERY=MVE
@@ -26,125 +26,125 @@ EBOLA_DIAGNOSTIC_ATTRIBUTE_UID=
 EBOLA_DIAGNOSTIC_VALUE=
 ```
 
-Note: les noms `EBOLA_*` sont historiques dans le code. Ils peuvent contenir les UIDs MVE.
+Note: the `EBOLA_*` names are historical in the code. They can contain MVE UIDs.
 
-Dans notre contexte recent:
+In our recent context:
 
 | Usage | UID | Description |
 | --- | --- | --- |
-| Programme suppressions MVE | `wDFB7FFlYQM` | `MVE - Notification d'alerte et investigation de cas` |
-| Stage investigation MVE | `fqrtWpCo7za` | Stage d'investigation utilise pour limiter certains scans |
-| Programme suivi contacts | `wyLS271t8Id` | `MVE - Fiche d'identification et suivi individuel des contacts` |
-| Unite d'organisation de recherche | `Q4cbnIAo10f` | OU utilisee dans `src/api-search.ts` |
-| Nom du contact | `luaR4AtJPBC` | Attribut filtre par `--name`, `--name-part-1`, `--name-part-2` |
-| Nom du cas source | `GK0zoBqrpAx` | Attribut optionnel filtre par `--case-name` |
-| Date dernier contact | `rFE7EHPn5S8` | Attribut utilise pour le filtre des 21 jours |
+| MVE deletion program | `wDFB7FFlYQM` | `MVE - Notification d'alerte et investigation de cas` |
+| MVE investigation stage | `fqrtWpCo7za` | Investigation stage used to limit some scans |
+| Contact follow-up program | `wyLS271t8Id` | `MVE - Fiche d'identification et suivi individuel des contacts` |
+| Search organisation unit | `Q4cbnIAo10f` | OU used in `src/api-search.ts` |
+| Contact name | `luaR4AtJPBC` | Attribute filtered by `--name`, `--name-part-1`, `--name-part-2` |
+| Source case name | `GK0zoBqrpAx` | Optional attribute filtered by `--case-name` |
+| Last contact date | `rFE7EHPn5S8` | Attribute used for the 21-day filter |
 
-## 2. Identifier le programme et le stage
+## 2. Identify the Program and Stage
 
-Rechercher un programme par mot-cle:
+Search for a program by keyword:
 
 ```bash
 npm run identify:program -- MVE
 ```
 
-Verifier le programme configure dans `.env`:
+Check the program configured in `.env`:
 
 ```bash
 npm run inspect:program
 ```
 
-Verifier un programme precis sans modifier `.env`:
+Check a specific program without editing `.env`:
 
 ```bash
 npm run inspect:program -- wDFB7FFlYQM
 ```
 
-Diagnostiquer les events visibles par stage:
+Diagnose visible events by stage:
 
 ```bash
 npm run diagnose:stage -- --stage-name=Investigation
 ```
 
-Ou avec un UID exact de stage:
+Or use an exact stage UID:
 
 ```bash
 npm run diagnose:stage -- --program-stage=fqrtWpCo7za
 ```
 
-Inspecter les champs d'un stage:
+Inspect the fields of a stage:
 
 ```bash
 npm run inspect:stage-fields -- --stage-name=Investigation --query=ebola
 ```
 
-Inspecter les attributs du programme:
+Inspect program attributes:
 
 ```bash
 npm run inspect:program-attributes -- --query=epi
 ```
 
-## 3. Scanner les suppressions Tracker
+## 3. Scan Deleted Tracker Objects
 
-Scan simple avec les UIDs du `.env`:
+Run a simple scan using the UIDs from `.env`:
 
 ```bash
 npm run scan:deleted
 ```
 
-Scan sur un programme precis:
+Scan a specific program:
 
 ```bash
 npm run scan:deleted -- wDFB7FFlYQM
 ```
 
-Limiter a un stage par UID:
+Limit the scan to a stage by UID:
 
 ```bash
 npm run scan:deleted -- --program-stage=fqrtWpCo7za
 ```
 
-Limiter a un stage par nom:
+Limit the scan to a stage by name:
 
 ```bash
 npm run scan:deleted -- --stage-name=Investigation
 ```
 
-Scanner tous les stages:
+Scan all stages:
 
 ```bash
 npm run scan:deleted -- --all-stages
 ```
 
-Ajouter une periode de mise a jour DHIS2:
+Add a DHIS2 update period:
 
 ```bash
 npm run scan:deleted -- --updated-after=2026-01-01T00:00:00 --updated-before=2026-07-20T23:59:59
 ```
 
-Limiter le volume pendant un test:
+Limit the volume during a test:
 
 ```bash
 npm run scan:deleted -- --page-size=100 --max-pages=5
 ```
 
-Changer le fichier CSV de sortie:
+Change the output CSV file:
 
 ```bash
 npm run scan:deleted -- --csv=reports/mve-deleted-tracker-objects.csv
 ```
 
-Le script produit un resume global, un resume par utilisateur, et un CSV.
+The script produces a global summary, a user summary, and a CSV file.
 
-## 4. Rapport MVE
+## 4. MVE Report
 
-Apres avoir produit `reports/mve-deleted-tracker-objects.csv`, generer le rapport:
+After producing `reports/mve-deleted-tracker-objects.csv`, generate the report:
 
 ```bash
 npm run report:mve
 ```
 
-Le script genere maintenant:
+The script now generates:
 
 ```text
 reports/rapport-investigation-mve.doc
@@ -153,72 +153,72 @@ reports/rapport-investigation-mve.md
 reports/mve-deleted-tracker-objects-enriched.csv
 ```
 
-Le fichier `.docx` est genere par Node.js, sans dependance a `textutil` ou a macOS.
+The `.docx` file is generated by Node.js, without depending on `textutil` or macOS.
 
-Ou avec des chemins explicites:
+You can also provide explicit paths:
 
 ```bash
 npm run report:mve -- --source=reports/mve-deleted-tracker-objects.csv --doc=reports/rapport-investigation-mve.doc --docx=reports/rapport-investigation-mve.docx --md=reports/rapport-investigation-mve.md
 ```
 
-La date du rapport est dynamique. Par defaut, elle prend la date du jour en timezone `Africa/Kinshasa`.
+The report date is dynamic. By default, it uses the current day in the `Africa/Kinshasa` timezone.
 
-Forcer une date officielle si necessaire:
+Force an official report date when needed:
 
 ```bash
 npm run report:mve -- --report-date="20 juillet 2026"
 ```
 
-Changer la timezone:
+Change the timezone:
 
 ```env
 REPORT_TIME_ZONE=Africa/Kinshasa
 ```
 
-Le rapport ajoute les informations utiles comme le numero EPI, l'UID, le nom du cas et le resume par utilisateur quand les donnees sont disponibles.
+The report adds useful information such as the EPI number, UID, case name, and user summary when the data is available.
 
-## 5. Interface web locale
+## 5. Local Web Interface
 
-L'interface web permet de generer le rapport depuis un bouton, puis de telecharger les fichiers produits.
+The web interface lets users generate the report from a button, then download the generated files.
 
-Prerequis serveur:
+Server requirement:
 
 ```text
 Node.js >= 18.19.0
 ```
 
-Installer les dependances:
+Install dependencies:
 
 ```bash
 npm ci
 ```
 
-Construire l'interface:
+Build the interface:
 
 ```bash
 npm run web:build
 ```
 
-Demarrer le serveur local:
+Start the local server:
 
 ```bash
 npm start
 ```
 
-Ouvrir ensuite:
+Then open:
 
 ```text
 http://127.0.0.1:8787
 ```
 
-En production, le meme serveur Node sert le build `dist` sur `/` et garde les routes React actives. Pour exposer l'interface hors de la machine locale:
+In production, the same Node server serves the `dist` build on `/` and keeps React routes active. To expose the interface outside the local machine:
 
 ```env
 WEB_HOST=0.0.0.0
 WEB_PORT=8787
 ```
 
-Commande de production recommandee:
+Recommended production command:
 
 ```bash
 npm ci
@@ -226,7 +226,7 @@ npm run web:build
 npm start
 ```
 
-Si le serveur affichait une erreur liee a `rolldown` ou `node:util.styleText` sous Node 18, nettoyer les anciennes dependances avant de reconstruire:
+If the server shows an error related to `rolldown` or `node:util.styleText` on Node 18, clean old dependencies before rebuilding:
 
 ```bash
 git pull
@@ -236,38 +236,39 @@ npm run web:build
 npm start
 ```
 
-Le build attendu doit afficher `vite v5.4.20`. Le projet utilise `tailwindcss v3.4.17` pour rester compatible Node 18 et eviter `@tailwindcss/oxide`.
+The expected build output should show `vite v5.4.20`. This project uses `tailwindcss v3.4.17` to stay compatible with Node 18 and avoid `@tailwindcss/oxide`.
 
-Si une autre version apparait, verifier:
+If another version appears, check:
 
 ```bash
 npm ls vite tailwindcss @tailwindcss/oxide rolldown
 ```
 
-Le serveur web lit `.env`, lance d'abord `npm run scan:deleted -- --csv=reports/mve-deleted-tracker-objects.csv`, puis `npm run report:mve` cote serveur. Cela permet de partir d'un dossier `reports` vide: le clic genere le CSV source, le CSV enrichi et les rapports.
+The web server reads `.env`, first runs `npm run scan:deleted -- --csv=reports/mve-deleted-tracker-objects.csv`, then runs `npm run report:mve` on the server side. This means the app can start with an empty `reports` folder: the click generates the source CSV, enriched CSV, and reports.
 
-Ensuite il expose les telechargements:
+It then exposes the downloads:
 
 | Endpoint | Role |
 | --- | --- |
-| `GET /api/report/status` | Etat du dernier rapport et fichiers disponibles |
-| `POST /api/report/generate` | Demarre la generation du rapport MVE et retourne un `jobId` |
-| `GET /api/report/events/:jobId` | Flux SSE des logs en temps reel pendant la generation |
-| `GET /api/report/download/docx` | Telecharge le rapport Word `.docx` |
-| `GET /api/report/download/doc` | Telecharge la source Word `.doc` |
-| `GET /api/report/download/md` | Telecharge le Markdown |
-| `GET /api/report/download/csv` | Telecharge le CSV enrichi |
+| `GET /api/report/status` | Latest report status and available files |
+| `POST /api/report/generate` | Starts MVE report generation and returns a `jobId` |
+| `GET /api/report/events/:jobId` | SSE stream for real-time logs during generation |
+| `GET /api/report/download/docx` | Downloads the Word `.docx` report |
+| `GET /api/report/download/doc` | Downloads the Word source `.doc` |
+| `GET /api/report/download/md` | Downloads the Markdown report |
+| `GET /api/report/download/csv` | Downloads the enriched CSV |
 
-Dans l'interface, la date officielle du rapport peut rester en mode `Auto` ou etre choisie avec le champ date. Le serveur convertit ensuite cette date au format lisible du rapport.
-Pendant la generation, l'interface ouvre automatiquement le flux SSE et affiche les sorties `scan:deleted` puis `report:mve` au fur et a mesure.
+In the interface, the official report date can stay in `Auto` mode or be selected with the date field. The server then converts that date to the readable report format.
 
-En developpement local, si l'interface affiche `Aucun jobId retourne par le serveur`, le frontend est a jour mais le serveur API encore lance est probablement une ancienne instance. Arreter puis relancer:
+During generation, the interface automatically opens the SSE stream and displays the output from `scan:deleted` and `report:mve` as it arrives.
+
+In local development, if the interface displays `Aucun jobId retourne par le serveur`, the frontend is up to date but the running API server is probably an older instance. Stop it and restart:
 
 ```bash
 npm run web:api
 ```
 
-Pendant le developpement frontend, utiliser deux terminaux:
+During frontend development, use two terminals:
 
 ```bash
 npm run web:api
@@ -277,18 +278,18 @@ npm run web:api
 npm run web:dev
 ```
 
-## 6. Recherche contacts MVE et liens Postman
+## 6. MVE Contact Search and Postman Links
 
-Le fichier concerne:
+This section concerns:
 
 ```text
 src/api-search.ts
 ```
 
-Les UIDs sont definis directement au debut du fichier:
+The UIDs are defined directly at the top of the file:
 
 ```ts
-const API_BASE_URL = "https://ezd.snisrdc.com/dhis";
+const API_BASE_URL = "https://dhis.com/dhis";
 const PROGRAM_UID = "wyLS271t8Id";
 const ORG_UNIT_UID = "Q4cbnIAo10f";
 
@@ -297,119 +298,119 @@ const CASE_NAME_ATTRIBUTE_UID = "GK0zoBqrpAx";
 const LAST_CONTACT_DATE_ATTRIBUTE_UID = "rFE7EHPn5S8";
 ```
 
-Ce script utilise l'API:
+This script uses the API:
 
 ```text
 /api/analytics/enrollments/query/{PROGRAM_UID}.json
 ```
 
-Il genere un lien lisible pour Postman. Par defaut, il applique:
+It generates a readable Postman link. By default, it applies:
 
 ```text
-date dernier contact <= date de reference - 21 jours
+last contact date <= reference date - 21 days
 ```
 
-Le 20 juillet 2026, avec `--days=21`, le seuil devient:
+On July 20, 2026, with `--days=21`, the threshold becomes:
 
 ```text
 rFE7EHPn5S8:LE:2026-06-29
 ```
 
-Generer un lien Postman sans executer l'appel:
+Generate a Postman link without executing the API call:
 
 ```bash
 npm run api:search -- --name-part-1=BALIDJA --name-part-2=ESPERANCE --page-size=10
 ```
 
-Executer l'appel avec le token `.env`:
+Execute the call with the `.env` token:
 
 ```bash
 npm run api:search -- --name-part-1=BALIDJA --name-part-2=ESPERANCE --page-size=10 --run
 ```
 
-Par defaut, deux parties de nom sont en mode `OU`.
+By default, two name parts are matched in `OR` mode.
 
-Exemple: `BALIDJA` ou `ESPERANCE`.
+Example: `BALIDJA` or `ESPERANCE`.
 
-Le script affiche deux liens Postman, un par partie du nom, puis avec `--run` il fusionne les resultats sans doublons.
+The script prints two Postman links, one per name part. With `--run`, it merges the results and removes duplicates.
 
-Pour forcer le mode `ET`, c'est-a-dire chercher un nom qui contient les deux parties:
+To force `AND` mode, meaning a name must contain both parts:
 
 ```bash
 npm run api:search -- --name-part-1=BALIDJA --name-part-2=ESPERANCE --match=all --page-size=10 --run
 ```
 
-Rechercher avec un seul nom:
+Search with a single name:
 
 ```bash
 npm run api:search -- --name=BALIDJA --page-size=10 --run
 ```
 
-Ignorer le filtre nom et garder uniquement la date dernier contact:
+Ignore the name filter and keep only the last contact date filter:
 
 ```bash
 npm run api:search -- --no-name --page-size=10 --run
 ```
 
-Changer le nombre de jours:
+Change the number of days:
 
 ```bash
 npm run api:search -- --name=BALIDJA --days=14 --page-size=10 --run
 ```
 
-Fixer une date de reference precise:
+Set a precise reference date:
 
 ```bash
 npm run api:search -- --name=BALIDJA --reference-date=2026-07-20 --days=21 --page-size=10 --run
 ```
 
-Ajouter un filtre sur le nom du cas source:
+Add a source case name filter:
 
 ```bash
 npm run api:search -- --name=BALIDJA --case-name=MUNGUROMO --page-size=10 --run
 ```
 
-Afficher la version encodee de l'URL:
+Display the encoded URL version:
 
 ```bash
 npm run api:search -- --name=BALIDJA --page-size=10 --encoded-url
 ```
 
-## 7. Options utiles
+## 7. Useful Options
 
 | Option | Script | Role |
 | --- | --- | --- |
-| `--program-stage=UID` | `scan:deleted`, `diagnose:stage`, `inspect:stage-fields` | Utilise un UID exact de stage |
-| `--stage-name=TEXTE` | `scan:deleted`, `diagnose:stage`, `inspect:stage-fields` | Retrouve le stage par nom |
-| `--updated-after=DATE` | `scan:deleted` | Debut de periode sur `lastUpdated` |
-| `--updated-before=DATE` | `scan:deleted` | Fin de periode sur `lastUpdated` |
-| `--page-size=N` | Tous les scans/recherches | Nombre de lignes par page |
-| `--max-pages=N` | Scans/diagnostics | Limite pour tester sans tout parcourir |
-| `--csv=PATH` | `scan:deleted`, `investigate:ebola` | Chemin du CSV de sortie |
-| `--report-date=TEXTE` | `report:mve` | Force la date affichee dans le rapport |
-| `--name-part-1=TEXTE` | `api-search.ts` | Premiere partie du nom du contact |
-| `--name-part-2=TEXTE` | `api-search.ts` | Deuxieme partie du nom du contact |
-| `--match=all` | `api-search.ts` | Force le mode `ET` sur les parties du nom |
-| `--days=N` | `api-search.ts` | Nombre de jours depuis le dernier contact |
-| `--reference-date=YYYY-MM-DD` | `api-search.ts` | Date de reference pour calculer le seuil |
-| `--run` | `api-search.ts` | Execute l'appel API avec le token `.env` |
+| `--program-stage=UID` | `scan:deleted`, `diagnose:stage`, `inspect:stage-fields` | Uses an exact stage UID |
+| `--stage-name=TEXT` | `scan:deleted`, `diagnose:stage`, `inspect:stage-fields` | Finds the stage by name |
+| `--updated-after=DATE` | `scan:deleted` | Start of the `lastUpdated` period |
+| `--updated-before=DATE` | `scan:deleted` | End of the `lastUpdated` period |
+| `--page-size=N` | All scans/searches | Number of rows per page |
+| `--max-pages=N` | Scans/diagnostics | Limit for testing without scanning everything |
+| `--csv=PATH` | `scan:deleted`, `investigate:ebola` | Output CSV path |
+| `--report-date=TEXT` | `report:mve` | Forces the date displayed in the report |
+| `--name-part-1=TEXT` | `api-search.ts` | First part of the contact name |
+| `--name-part-2=TEXT` | `api-search.ts` | Second part of the contact name |
+| `--match=all` | `api-search.ts` | Forces `AND` mode on name parts |
+| `--days=N` | `api-search.ts` | Number of days since the last contact |
+| `--reference-date=YYYY-MM-DD` | `api-search.ts` | Reference date used to calculate the threshold |
+| `--run` | `api-search.ts` | Executes the API call with the `.env` token |
 
-## 8. Verification rapide
+## 8. Quick Verification
 
-Verifier TypeScript et construire le frontend:
+Check TypeScript and build the frontend:
 
 ```bash
 npm run typecheck
 npm run web:build
 ```
 
-Tester la recherche API:
+Test the API search:
 
 ```bash
 npm run api:search -- --name=BALIDJA --page-size=2 --run
 ```
 
-Tester le scan des suppressions sur peu de pages:
+Test the deleted objects scan on a small number of pages:
 
 ```bash
 npm run scan:deleted -- --max-pages=2 --page-size=50
