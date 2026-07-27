@@ -1,0 +1,44 @@
+{
+  "name": "tracker-user-delete",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18.19.0"
+  },
+  "scripts": {
+    "api:search": "tsx src/api-search.ts",
+    "diagnose:stage": "tsx src/diagnose-stage.ts",
+    "identify:program": "tsx src/identify-program.ts",
+    "inspect:program-attributes": "tsx src/inspect-program-attributes.ts",
+    "inspect:stage-fields": "tsx src/inspect-stage-fields.ts",
+    "inspect:program": "tsx src/inspect-program.ts",
+    "investigate:ebola": "tsx src/investigate-ebola.ts",
+    "report:mve": "tsx src/build-mve-report.ts",
+    "scan:deleted": "tsx src/scan-deleted.ts",
+    "start": "npm run web:start",
+    "typecheck": "tsc --noEmit",
+    "web:api": "tsx src/web-server.ts",
+    "web:build": "vite build",
+    "web:dev": "vite --host 127.0.0.1",
+    "web:start": "tsx src/web-server.ts"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^18.19.130",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.20.6",
+    "typescript": "^7.0.2",
+    "vite": "^5.4.20"
+  },
+  "dependencies": {
+    "html-to-docx": "^1.8.0",
+    "lucide-react": "^1.27.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^6.30.1"
+  }
+}
