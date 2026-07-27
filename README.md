@@ -226,6 +226,22 @@ npm run web:build
 npm start
 ```
 
+Si le serveur affichait une erreur liee a `rolldown` ou `node:util.styleText` sous Node 18, nettoyer les anciennes dependances avant de reconstruire:
+
+```bash
+git pull
+rm -rf node_modules
+npm ci
+npm run web:build
+npm start
+```
+
+Le build attendu doit afficher `vite v5.4.20`. Si une autre version apparait, verifier:
+
+```bash
+npm ls vite rolldown
+```
+
 Le serveur web lit `.env`, lance `npm run report:mve` cote serveur, puis expose les telechargements:
 
 | Endpoint | Role |
