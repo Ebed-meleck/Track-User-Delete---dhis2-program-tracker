@@ -236,10 +236,12 @@ npm run web:build
 npm start
 ```
 
-Le build attendu doit afficher `vite v5.4.20`. Si une autre version apparait, verifier:
+Le build attendu doit afficher `vite v5.4.20`. Le projet utilise `tailwindcss v3.4.17` pour rester compatible Node 18 et eviter `@tailwindcss/oxide`.
+
+Si une autre version apparait, verifier:
 
 ```bash
-npm ls vite rolldown
+npm ls vite tailwindcss @tailwindcss/oxide rolldown
 ```
 
 Le serveur web lit `.env`, lance `npm run report:mve` cote serveur, puis expose les telechargements:
